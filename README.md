@@ -1,34 +1,37 @@
 # Purrlix
 
-Purrlix is a Windows-first desktop launcher UI prototype built with Tauri 2, React, TypeScript, and Vite. Its purple-on-black interface includes a dashboard, performance-mod catalog, resource-pack page, settings, a Microsoft-account entry point, and a quick-settings overlay on **Right Shift**.
+Purrlix is a Windows-first desktop launcher project built with Tauri 2, React, TypeScript, and Rust.
 
-> **Current status:** this commit creates the desktop app scaffold and interactive UI prototype. It does not yet authenticate Microsoft accounts, download Minecraft/Fabric/mods, install Java, or launch the game. The Play and Microsoft buttons are clearly marked as not connected rather than pretending those security-sensitive flows work. Purrlix does not implement cracked/pirated authentication or access to paid Minecraft accounts; use a valid Microsoft account and the official Minecraft services when those integrations are added.
+## Working in this MVP
 
-## Run in development (Windows)
+- Create and select isolated Minecraft profiles with a selected Minecraft version and Fabric loader label.
+- Search Modrinth for Fabric mods and Minecraft resource packs.
+- Install the latest compatible Modrinth file into the selected profile, verify its SHA-512 hash, list installed files, and remove them.
+- Profile and file metadata are stored under the operating system's application-data directory, not browser local storage.
 
-Install Node.js LTS, Rust (stable), and the [Tauri Windows prerequisites](https://v2.tauri.app/start/prerequisites/#windows). Then:
+Modrinth installs use its public API and CDN. The app only accepts HTTPS downloads from `cdn.modrinth.com`, applies file-size limits, stores files under the selected profile, and does not execute downloaded content itself. Mods/resource packs are third-party code/content; review their pages and permissions. Required mod dependencies are detected and installation is stopped with a clear message rather than silently omitting them.
+
+## Not implemented yet
+
+This MVP does **not** authenticate Microsoft accounts, install Minecraft or Fabric, resolve/install required mod dependencies, launch the game, or provide an in-game Right Shift overlay. It is not a cracked launcher and does not bypass Minecraft ownership or authentication. The launcher UI prototype's Play and account flows are intentionally not represented as working features here.
+
+## Development on Windows
+
+Install Node.js LTS, Rust stable, and the [Tauri Windows prerequisites](https://v2.tauri.app/start/prerequisites/#windows), then run:
 
 ```powershell
 npm install
 npm run tauri dev
 ```
 
-## Build the Windows installer
+Build a Windows installer with:
 
 ```powershell
 npm run tauri build
 ```
 
-Tauri will place the installer/bundle under `src-tauri/target/release/bundle/`. A real Windows build must be run on Windows (or an appropriately configured Windows build environment); this repository commit does not include a compiled `.exe`.
+The installer is generated under `src-tauri/target/release/bundle/`. A Windows build must be run on Windows (or an appropriately configured Windows environment). No compiled installer is included in this repository.
 
-## UI interactions
+## Safety and compatibility
 
-- Navigate between Home, Mods, Resource Packs, and Settings in the sidebar.
-- Use **Right Shift** to open/close quick settings.
-- Change the performance profile, toggle the sample mod catalog, and adjust preferences; UI state is saved in browser local storage.
-- The displayed mod entries are a catalog/demo state, not downloaded game files. Check each mod's Minecraft version, loader, dependencies, and project terms before installing it in a real profile. Hotwire is optional and its live mod changes are not guaranteed safe for every mod.
-
-## Project layout
-
-- `src/` — React UI and styles
-- `src-tauri/` — Tauri/Rust desktop shell
+Select the exact Minecraft version before searching/installing. Modrinth compatibility filters are applied to searches and version selection. The loader is currently Fabric for mods; resource packs are filtered by game version. Review each project's license, authorship, dependencies, and compatibility before use. Purrlix does not bundle third-party mod files.
