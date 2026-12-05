@@ -8,12 +8,13 @@ Purrlix is a Windows-first desktop launcher project built with Tauri 2, React, T
 - Search Modrinth for Fabric mods and Minecraft resource packs.
 - Install the latest compatible Modrinth file into the selected profile, verify its SHA-512 hash, list installed files, and remove them.
 - Profile and file metadata are stored under the operating system's application-data directory, not browser local storage.
+- An optional Fabric companion project lives in `companion/`: it adds a Right Shift in-game menu, a functional FPS HUD toggle, and buttons to open vanilla Singleplayer/Multiplayer screens.
 
 Modrinth installs use its public API and CDN. The app only accepts HTTPS downloads from `cdn.modrinth.com`, applies file-size limits, stores files under the selected profile, and does not execute downloaded content itself. Mods/resource packs are third-party code/content; review their pages and permissions. Required mod dependencies are detected and installation is stopped with a clear message rather than silently omitting them.
 
-## Not implemented yet
+## Companion mod status
 
-This MVP does **not** authenticate Microsoft accounts, install Minecraft or Fabric, resolve/install required mod dependencies, launch the game, or provide an in-game Right Shift overlay. It is not a cracked launcher and does not bypass Minecraft ownership or authentication. The launcher UI prototype's Play and account flows are intentionally not represented as working features here.
+The Fabric companion is currently a source project for Minecraft 1.21.1 / Java 21; it is not built or automatically installed by the launcher yet. Build it from `companion/` with JDK 21 and Gradle 8.x. The FPS HUD toggle works in the companion. Motion blur appears as a clearly marked saved preference only—the rendering effect is not implemented. Microsoft sign-in, Minecraft/Fabric installation, game launch, and an in-game HUD editor are not implemented. The companion does not bypass Microsoft authentication or Minecraft ownership checks.
 
 ## Development on Windows
 
