@@ -7,73 +7,101 @@ import net.minecraft.client.gui.screen.world.SelectWorldScreen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.text.Text;
 
-public final class PurrlixScreen extends Screen {
-    private static final int PANEL = 0xE8171A20;
-    private static final int CARD = 0xFF292D35;
-    private static final int MUTED = 0xFFADB2BC;
+import java.util.ArrayList;
+import java.util.List;
 
-    public PurrlixScreen() {
-        super(Text.literal("Purrlix Client"));
-    }
+public final class PurrlixScreen extends Screen {
+    private static final int PANEL = 0xF0151820;
+    private static final int CARD = 0xFF222733;
+    private static final int MUTED = 0xFFADB6C5;
+    private static final int ACCENT = 0xFF72A9FF;
+    private final List<Feature> features = List.of(
+            new Feature("FPS Counter", "Live frame rate", () -> PurrlixConfig.fpsCounter, value -> PurrlixConfig.fpsCounter = value),
+            new Feature("CPS Counter", "Mouse clicks per second", () -> PurrlixConfig.cpsCounter, value -> PurrlixConfig.cpsCounter = value),
+            new Feature("Coordinates", "Player XYZ position", () -> PurrlixConfig.coordinates, value -> PurrlixConfig.coordinates = value),
+            new Feature("Ping", "Server latency", () -> PurrlixConfig.ping, value -> PurrlixConfig.ping = value),
+            new Feature("Keystrokes", "Movement key overlay", () -> PurrlixConfig.keystrokes, value -> PurrlixConfig.keystrokes = value),
+            new Feature("Armor Status", "Equipped armor icons", () -> PurrlixConfig.armorStatus, value -> PurrlixConfig.armorStatus = value),
+            new Feature("Potion Status", "Active effect count", () -> PurrlixConfig.potionStatus, value -> PurrlixConfig.potionStatus = value),
+            new Feature("Compass", "Facing direction", () -> PurrlixConfig.compass, value -> PurrlixConfig.compass = value),
+            new Feature("Zoom", "Hold C to zoom", () -> PurrlixConfig.zoom, value -> PurrlixConfig.zoom = value),
+            new Feature("Auto Sprint", "Sprint while moving forward", () -> PurrlixConfig.autoSprint, value -> PurrlixConfig.autoSprint = value)
+    );
+
+    public PurrlixScreen() { super(Text.literal("Purrlix Client")); }
 
     @Override
     protected void init() {
         clearChildren();
-        int left = width / 2 - 154;
-        int top = height / 2 - 118;
-        int buttonWidth = 148;
+        int panelWidth = Math.min(560, width - 24);
+        int left = (width - panelWidth) / 2;
+        int top = Math.max(12, height / 2 - 150);
         int gap = 8;
-
-        addDrawableChild(ButtonWidget.builder(fpsLabel(), button -> {
-            PurrlixConfig.fpsCounter = !PurrlixConfig.fpsCounter;
-            PurrlixConfig.save();
-            button.setMessage(fpsLabel());
-        }).dimensions(left, top + 55, buttonWidth, 24).build());
-
-        addDrawableChild(ButtonWidget.builder(motionBlurLabel(), button -> {
-            PurrlixConfig.motionBlur = !PurrlixConfig.motionBlur;
-            PurrlixConfig.save();
-            button.setMessage(motionBlurLabel());
-        }).dimensions(left + buttonWidth + gap, top + 55, buttonWidth, 24).build());
-
+        int columnGap = 9;
+        int buttonWidth = (panelWidth - gap * 2 - columnGap) / 2;
+        int startY = top + 69;
+        for (int i = 0; i < features.size(); i++) {
+            Feature feature = features.get(i);
+            int column = i % 2;
+            int row = i / 2;
+            int x = left + gap + column * (buttonWidth + columnGap);
+            int y = startY + row * 30;
+            addDrawableChild(ButtonWidget.builder(feature.label(), button -> {
+                feature.setEnabled(!feature.enabled());
+                PurrlixConfig.save();
+                button.setMessage(feature.label());
+            }).dimensions(x, y, buttonWidth, 24).build());
+        }
+        int actionY = startY + 5 * 30 + 2;
+        int actionWidth = (panelWidth - gap * 3) / 2;
         addDrawableChild(ButtonWidget.builder(Text.literal("SINGLEPLAYER"), button -> {
             if (client != null) client.setScreen(new SelectWorldScreen(this));
-        }).dimensions(left, top + 104, buttonWidth, 24).build());
-
+        }).dimensions(left + gap, actionY, actionWidth, 25).build());
         addDrawableChild(ButtonWidget.builder(Text.literal("MULTIPLAYER"), button -> {
             if (client != null) client.setScreen(new MultiplayerScreen(this));
-        }).dimensions(left + buttonWidth + gap, top + 104, buttonWidth, 24).build());
-
+        }).dimensions(left + gap * 2 + actionWidth, actionY, actionWidth, 25).build());
+        addDrawableChild(ButtonWidget.builder(Text.literal("HUD POSITION: " + PurrlixConfig.hudCorner.replace('_', ' ')), button -> {
+            PurrlixConfig.hudCorner = nextCorner(PurrlixConfig.hudCorner);
+            PurrlixConfig.save();
+            button.setMessage(Text.literal("HUD POSITION: " + PurrlixConfig.hudCorner.replace('_', ' ')));
+        }).dimensions(left + gap, actionY + 31, panelWidth - gap * 2, 22).build());
         addDrawableChild(ButtonWidget.builder(Text.literal("DONE"), button -> close())
-                .dimensions(width / 2 - 60, top + 153, 120, 22).build());
+                .dimensions(width / 2 - 55, actionY + 59, 110, 22).build());
     }
 
-    private static Text fpsLabel() {
-        return Text.literal("FPS COUNTER  " + (PurrlixConfig.fpsCounter ? "ON" : "OFF"));
-    }
-
-    private static Text motionBlurLabel() {
-        return Text.literal("MOTION BLUR  " + (PurrlixConfig.motionBlur ? "ON*" : "OFF*"));
+    private static String nextCorner(String corner) {
+        return switch (corner) {
+            case "TOP_LEFT" -> "TOP_RIGHT";
+            case "TOP_RIGHT" -> "BOTTOM_RIGHT";
+            case "BOTTOM_RIGHT" -> "BOTTOM_LEFT";
+            default -> "TOP_LEFT";
+        };
     }
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         renderBackground(context, mouseX, mouseY, delta);
-        int left = width / 2 - 162;
-        int top = height / 2 - 126;
-        context.fill(left, top, left + 324, top + 190, PANEL);
-        context.fill(left, top, left + 324, top + 2, 0xFF6AA6FF);
-        context.drawCenteredTextWithShadow(textRenderer, Text.literal("P U R R L I X"), width / 2, top + 13, 0xFFFFFFFF);
-        context.drawCenteredTextWithShadow(textRenderer, Text.literal("CLIENT MENU  ·  RIGHT SHIFT"), width / 2, top + 31, MUTED);
-        context.fill(left + 8, top + 44, left + 316, top + 45, 0x554F5968);
-        context.fill(left + 10, top + 84, left + 314, top + 99, CARD);
-        context.drawCenteredTextWithShadow(textRenderer, Text.literal("More client features are in development."), width / 2, top + 88, MUTED);
-        context.drawCenteredTextWithShadow(textRenderer, Text.literal("* Motion blur is a saved preference; rendering is not implemented yet."), width / 2, top + 174, 0xFFFFCF8A);
+        int panelWidth = Math.min(560, width - 24);
+        int left = (width - panelWidth) / 2;
+        int top = Math.max(12, height / 2 - 150);
+        int actionY = top + 69 + 5 * 30 + 2;
+        context.fill(left, top, left + panelWidth, actionY + 91, PANEL);
+        context.fill(left, top, left + panelWidth, top + 3, ACCENT);
+        context.drawTextWithShadow(textRenderer, Text.literal("P U R R L I X"), left + 14, top + 12, 0xFFFFFFFF);
+        context.drawTextWithShadow(textRenderer, Text.literal("IN-GAME CLIENT MENU"), left + 14, top + 31, MUTED);
+        context.drawTextWithShadow(textRenderer, Text.literal("RIGHT SHIFT"), left + panelWidth - 78, top + 17, ACCENT);
+        context.fill(left + 10, top + 51, left + panelWidth - 10, top + 52, 0x554F5968);
+        context.fill(left + 10, top + 58, left + panelWidth - 10, top + 64, CARD);
+        context.drawTextWithShadow(textRenderer, Text.literal("FEATURES"), left + 15, top + 57, MUTED);
+        context.drawTextWithShadow(textRenderer, Text.literal("Settings save automatically · Zoom key: C"), left + 14, actionY + 84, MUTED);
         super.render(context, mouseX, mouseY, delta);
     }
 
-    @Override
-    public boolean shouldPause() {
-        return false;
+    @Override public boolean shouldPause() { return false; }
+
+    private record Feature(String name, String description, java.util.function.BooleanSupplier enabled, java.util.function.Consumer<Boolean> setter) {
+        boolean enabled() { return enabled.getAsBoolean(); }
+        void setEnabled(boolean value) { setter.accept(value); }
+        Text label() { return Text.literal(name + "  ·  " + (enabled() ? "ON" : "OFF") + "     " + description); }
     }
 }

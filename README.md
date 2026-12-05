@@ -2,37 +2,33 @@
 
 Purrlix is a Windows-first desktop launcher project built with Tauri 2, React, TypeScript, and Rust.
 
-## Working in this MVP
+## Launcher MVP
 
-- Create and select isolated Minecraft profiles with a selected Minecraft version and Fabric loader label.
-- Search Modrinth for Fabric mods and Minecraft resource packs.
-- Install the latest compatible Modrinth file into the selected profile, verify its SHA-512 hash, list installed files, and remove them.
-- Profile and file metadata are stored under the operating system's application-data directory, not browser local storage.
-- An optional Fabric companion project lives in `companion/`: it adds a Right Shift in-game menu, a functional FPS HUD toggle, and buttons to open vanilla Singleplayer/Multiplayer screens.
+- Create/select isolated Minecraft profiles and choose a Minecraft version with a Fabric loader label.
+- Search Modrinth for compatible Fabric mods and resource packs; verify downloads with SHA-512 before saving and manage profile-local files.
+- The desktop UI is a Purrlix-branded, compact dark client-style interface. Third-party projects should be reviewed for compatibility, dependencies, and license.
 
-Modrinth installs use its public API and CDN. The app only accepts HTTPS downloads from `cdn.modrinth.com`, applies file-size limits, stores files under the selected profile, and does not execute downloaded content itself. Mods/resource packs are third-party code/content; review their pages and permissions. Required mod dependencies are detected and installation is stopped with a clear message rather than silently omitting them.
+## Fabric companion
 
-## Companion mod status
+The optional client-side Fabric source project is in `companion/` (Minecraft 1.21.1, Java 21). Right Shift opens the in-game menu. Implemented options include FPS, CPS, coordinates, ping, compass, keystrokes, armor icons, active-effect count, zoom (hold C), auto-sprint, and four-corner HUD placement. Preferences persist in the Minecraft config directory.
 
-The Fabric companion is currently a source project for Minecraft 1.21.1 / Java 21; it is not built or automatically installed by the launcher yet. Build it from `companion/` with JDK 21 and Gradle 8.x. The FPS HUD toggle works in the companion. Motion blur appears as a clearly marked saved preference only—the rendering effect is not implemented. Microsoft sign-in, Minecraft/Fabric installation, game launch, and an in-game HUD editor are not implemented. The companion does not bypass Microsoft authentication or Minecraft ownership checks.
+Motion blur is not included. Potion Status currently shows the active-effect count, and HUD layout offers corner placement rather than freeform dragging. The Tauri launcher does not yet install the companion automatically. No compiled mod jar is committed.
+
+Microsoft sign-in, Minecraft/Fabric installation, game launch, and automatic mod dependency installation are not implemented. Purrlix does not bypass Microsoft authentication or Minecraft ownership checks.
 
 ## Development on Windows
 
 Install Node.js LTS, Rust stable, and the [Tauri Windows prerequisites](https://v2.tauri.app/start/prerequisites/#windows), then run:
 
 ```powershell
-npm install
-npm run tauri dev
+npm.cmd install
+npm.cmd run tauri dev
 ```
 
 Build a Windows installer with:
 
 ```powershell
-npm run tauri build
+npm.cmd run tauri build
 ```
 
-The installer is generated under `src-tauri/target/release/bundle/`. A Windows build must be run on Windows (or an appropriately configured Windows environment). No compiled installer is included in this repository.
-
-## Safety and compatibility
-
-Select the exact Minecraft version before searching/installing. Modrinth compatibility filters are applied to searches and version selection. The loader is currently Fabric for mods; resource packs are filtered by game version. Review each project's license, authorship, dependencies, and compatibility before use. Purrlix does not bundle third-party mod files.
+To build the Fabric companion, install JDK 21 and Gradle 8.x, then run `gradle build` from `companion/`. The desktop installer is generated under `src-tauri/target/release/bundle/`. No compiled installer is included.

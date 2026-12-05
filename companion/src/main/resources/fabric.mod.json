@@ -3,13 +3,11 @@
   "id": "purrlix",
   "version": "${version}",
   "name": "Purrlix Companion",
-  "description": "Purrlix in-game menu and optional FPS HUD for Minecraft Java.",
+  "description": "Purrlix in-game feature menu and configurable HUD for Minecraft Java 1.21.1.",
   "contributors": ["Purrlix contributors"],
   "license": "All-Rights-Reserved",
   "environment": "client",
-  "entrypoints": {
-    "client": ["com.purrlix.client.PurrlixClient"]
-  },
+  "entrypoints": { "client": ["com.purrlix.client.PurrlixClient"] },
   "depends": {
     "fabricloader": ">=0.16.0",
     "minecraft": "~1.21.1",
