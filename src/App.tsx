@@ -1,142 +1,98 @@
-import { useEffect, useMemo, useState } from 'react';
-import { invoke } from '@tauri-apps/api/core';
+import { useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
-  Activity, ArrowDownToLine, Check, ChevronDown, CircleHelp, Cpu, Download,
-  Gamepad2, Grid2X2, HardDrive, Home, Keyboard, Monitor, Package, Search,
-  Settings, ShieldCheck, Sparkles, Trash2, X, Zap,
+  Activity, ChevronDown, CircleHelp, Compass, Download, Gamepad2, Home,
+  Minus, Package, PanelLeftClose, Plus, Server, Settings, Shield, Shirt,
+  Sparkles, Square, X, Zap,
 } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 
-type Page = 'Modules' | 'Mods' | 'Resource packs' | 'Settings';
-type Category = 'All' | 'New' | 'HUD' | 'Server' | 'Mechanic';
-type Profile = { id: string; name: string; gameVersion: string; loader: string };
-type Project = { projectId: string; slug: string; title: string; description: string; iconUrl?: string; downloads: number };
-type Module = { name: string; category: Exclude<Category, 'All' | 'New'>; icon: string; enabled: boolean; fresh?: boolean };
-
-const startingModules: Module[] = [
-  { name: 'ReplayMod', category: 'Mechanic', icon: '◉', enabled: true },
-  { name: 'FPS', category: 'HUD', icon: '◒', enabled: true, fresh: true },
-  { name: 'CPS', category: 'HUD', icon: '◉', enabled: false },
-  { name: 'Toggle Sneak/Sprint', category: 'Mechanic', icon: '➤', enabled: true },
-  { name: 'Zoom', category: 'Mechanic', icon: '⌕', enabled: true, fresh: true },
-  { name: 'Armor Status', category: 'HUD', icon: '⬡', enabled: true },
-  { name: 'Ping', category: 'HUD', icon: '▥', enabled: true },
-  { name: 'Lighting', category: 'Mechanic', icon: '☼', enabled: true, fresh: true },
-  { name: 'Chat', category: 'Server', icon: '▤', enabled: true },
+type Page = 'Home' | 'Versions' | 'Mods' | 'Servers' | 'Skins' | 'Settings';
+const navigation: { name: Page; icon: LucideIcon; eyebrow: string }[] = [
+  { name: 'Home', icon: Home, eyebrow: 'YOUR PLAY SPACE' },
+  { name: 'Versions', icon: Gamepad2, eyebrow: 'GAME INSTANCES' },
+  { name: 'Mods', icon: Package, eyebrow: 'MODRINTH LIBRARY' },
+  { name: 'Servers', icon: Server, eyebrow: 'MULTIPLAYER' },
+  { name: 'Skins', icon: Shirt, eyebrow: 'PLAYER IDENTITY' },
+  { name: 'Settings', icon: Settings, eyebrow: 'PREFERENCES' },
 ];
-const categories: Category[] = ['All', 'New', 'HUD', 'Server', 'Mechanic'];
-const pages: { name: Page; icon: typeof Home }[] = [
-  { name: 'Modules', icon: Grid2X2 }, { name: 'Mods', icon: Package },
-  { name: 'Resource packs', icon: Sparkles }, { name: 'Settings', icon: Settings },
-];
-
-function loadModules(): Module[] {
-  try { const saved = localStorage.getItem('purrlix.module-preferences'); return saved ? JSON.parse(saved) as Module[] : startingModules; }
-  catch { return startingModules; }
-}
 
 export default function App() {
-  const [page, setPage] = useState<Page>('Modules');
-  const [category, setCategory] = useState<Category>('All');
-  const [modules, setModules] = useState<Module[]>(loadModules);
-  const [profiles, setProfiles] = useState<Profile[]>([]);
-  const [profileId, setProfileId] = useState('');
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [installed, setInstalled] = useState<string[]>([]);
-  const [query, setQuery] = useState('');
-  const [profileName, setProfileName] = useState('');
-  const [gameVersion, setGameVersion] = useState('1.21.1');
-  const [loading, setLoading] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
-  const [helpOpen, setHelpOpen] = useState(false);
+  const [page, setPage] = useState<Page>('Home');
+  const [profile, setProfile] = useState('Purrlix 1.21.1');
+  const [toast, setToast] = useState('');
+  const current = navigation.find(item => item.name === page) ?? navigation[0];
 
-  const selected = profiles.find(profile => profile.id === profileId) ?? profiles[0];
-  const assetType = page === 'Resource packs' ? 'resourcepack' : 'mod';
-  const visibleModules = useMemo(() => modules.filter(item => category === 'All' || (category === 'New' ? item.fresh : item.category === category)), [modules, category]);
-  const modCount = installed.length;
-
-  const refreshProfiles = async () => {
-    const result = await invoke<Profile[]>('list_profiles');
-    setProfiles(result);
-    setProfileId(current => result.some(item => item.id === current) ? current : result[0]?.id ?? '');
-  };
-  const refreshInstalled = async (id = profileId, type = assetType) => {
-    if (!id) return;
-    setInstalled(await invoke<string[]>('list_installed_assets', { profileId: id, assetType: type }));
-  };
-  useEffect(() => { refreshProfiles().catch(e => setError(String(e))); }, []);
-  useEffect(() => { if (selected) setGameVersion(selected.gameVersion); }, [profileId, profiles.length]);
-  useEffect(() => { refreshInstalled().catch(e => setError(String(e))); }, [profileId, page]);
-  useEffect(() => { localStorage.setItem('purrlix.module-preferences', JSON.stringify(modules)); }, [modules]);
-
-  const toggleModule = (name: string) => setModules(items => items.map(item => item.name === name ? { ...item, enabled: !item.enabled } : item));
-  const runSearch = async () => {
-    if (!selected) return;
-    setLoading(true); setError(''); setNotice('');
-    try {
-      const results = await invoke<Project[]>('search_modrinth', { query, gameVersion: selected.gameVersion, assetType });
-      setProjects(results);
-      if (!results.length) setNotice('No compatible results. Try a different search or check your profile version.');
-    } catch (e) { setError(String(e)); }
-    finally { setLoading(false); }
-  };
-  const createProfile = async (event: React.FormEvent) => {
-    event.preventDefault(); setBusy(true); setError('');
-    try {
-      const result = await invoke<Profile[]>('create_profile', { name: profileName, gameVersion });
-      setProfiles(result); setProfileId(result[result.length - 1].id); setProfileName(''); setNotice('Profile created.');
-    } catch (e) { setError(String(e)); }
-    finally { setBusy(false); }
-  };
-  const install = async (project: Project) => {
-    if (!selected) return;
-    setBusy(true); setError(''); setNotice('');
-    try {
-      const result = await invoke<{ fileName: string }>('install_modrinth_asset', { profileId: selected.id, projectId: project.projectId, gameVersion: selected.gameVersion, assetType });
-      await refreshInstalled(selected.id, assetType); setNotice(`Installed ${result.fileName} to ${selected.name}.`);
-    } catch (e) { setError(String(e)); }
-    finally { setBusy(false); }
-  };
-  const remove = async (fileName: string) => {
-    if (!selected) return;
-    setBusy(true); setError('');
-    try { await invoke('remove_installed_asset', { profileId: selected.id, fileName, assetType }); await refreshInstalled(selected.id, assetType); setNotice(`Removed ${fileName}.`); }
-    catch (e) { setError(String(e)); }
-    finally { setBusy(false); }
+  const announce = (message: string) => {
+    setToast(message);
+    window.setTimeout(() => setToast(''), 3500);
   };
 
-  return <div className="desktop-scene">
-    <div className="scene-blur" aria-hidden="true"><span className="scene-sun"/><span className="scene-hill hill-a"/><span className="scene-hill hill-b"/><span className="scene-block block-a"/><span className="scene-block block-b"/><span className="scene-block block-c"/></div>
-    <div className="game-hud" aria-hidden="true"><span>1.21.1 · Fabric</span><span>FPS --</span><span>XYZ -- / -- / --</span></div>
-    <section className="launcher-window">
-      <header className="window-bar">
-        <div className="brand"><div className="brand-mark">P</div><div><b>PURRLIX</b><span>CLIENT</span></div></div>
-        <nav className="top-nav">{pages.map(item => <button key={item.name} className={page === item.name ? 'selected' : ''} onClick={() => setPage(item.name)}><item.icon size={13}/>{item.name === 'Resource packs' ? 'PACKS' : item.name.toUpperCase()}</button>)}</nav>
-        <div className="window-actions"><button className="help-button" title="About this preview" onClick={() => setHelpOpen(true)}><CircleHelp size={15}/></button><button className="close-window" aria-label="Close help" onClick={() => setHelpOpen(false)}><X size={15}/></button></div>
-      </header>
-      <div className="profile-strip">
-        <div className="profile-list"><label htmlFor="profile-select">PROFILES</label><div className="profile-select-wrap"><select id="profile-select" value={profileId} onChange={event => setProfileId(event.target.value)}>{profiles.map(profile => <option key={profile.id} value={profile.id}>{profile.name}</option>)}</select><ChevronDown size={13}/></div><div className="profile-info"><Gamepad2 size={13}/><span>{selected ? `${selected.gameVersion} · Fabric` : 'Loading profile…'}</span></div></div>
-        <div className="category-area"><div className="category-tabs">{categories.map(item => <button key={item} className={category === item ? `active ${item.toLowerCase()}` : ''} onClick={() => setCategory(item)}>{item}</button>)}<span className="category-spacer"/><span className="grid-indicator"><Grid2X2 size={13}/><ChevronDown size={12}/></span><label className="quick-search"><Search size={12}/><input aria-label="Filter modules" placeholder="FILTER" onChange={event => { if (event.target.value) setCategory('All'); }}/></label></div>
-          {page === 'Modules' && <div className="module-grid">{visibleModules.map(item => <article className="module-card" key={item.name}><div className="module-art"><span className="module-symbol">{item.icon}</span>{item.fresh && <span className="new-dot"/>}</div><div className="module-name">{item.name}</div><div className="module-actions"><span>OPTIONS</span><button aria-label={`${item.name} options (coming later)`} title="Module configuration is not connected yet" onClick={() => setNotice(`${item.name} settings are a UI preview; in-game module support is not implemented.`)}><Settings size={12}/></button></div><button className={`module-toggle ${item.enabled ? 'enabled' : 'disabled'}`} onClick={() => toggleModule(item.name)}><span>{item.enabled ? 'ENABLED' : 'DISABLED'}</span></button></article>)}</div>}
-          {page === 'Mods' && <Catalog assetType="mod" selected={selected} query={query} setQuery={setQuery} projects={projects} installed={installed} loading={loading} busy={busy} runSearch={runSearch} install={install} remove={remove}/ >}
-          {page === 'Resource packs' && <Catalog assetType="resourcepack" selected={selected} query={query} setQuery={setQuery} projects={projects} installed={installed} loading={loading} busy={busy} runSearch={runSearch} install={install} remove={remove}/ >}
-          {page === 'Settings' && <div className="settings-screen"><div className="settings-heading"><div className="eyebrow">PROFILE & CLIENT</div><h1>Settings</h1></div><div className="settings-cards"><div className="setting-card"><Cpu size={17}/><div><b>Active profile</b><span>{selected ? `${selected.name} · Minecraft ${selected.gameVersion}` : 'No profile loaded'}</span></div></div><div className="setting-card"><HardDrive size={17}/><div><b>Installed mods</b><span>{modCount} file{modCount === 1 ? '' : 's'} in this profile</span></div></div><div className="setting-card"><ShieldCheck size={17}/><div><b>Official sign-in</b><span>Microsoft authentication is not implemented yet.</span></div></div><div className="setting-card"><Keyboard size={17}/><div><b>Right Shift in-game menu</b><span>Requires a Fabric companion mod; not implemented in this preview.</span></div></div></div><div className="new-profile"><div><b>Create a profile</b><span>Separate mod and resource-pack folders for each version.</span></div><form onSubmit={createProfile}><input value={profileName} onChange={event => setProfileName(event.target.value)} placeholder="Profile name" maxLength={48} required/><input value={gameVersion} onChange={event => setGameVersion(event.target.value)} placeholder="Minecraft version" maxLength={32} required/><button disabled={busy}><span>+</span> CREATE FABRIC PROFILE</button></form></div></div>}
-        </div>
+  return <main className="app-shell">
+    <div className="ambient ambient-one"/><div className="ambient ambient-two"/><div className="grain"/>
+    <header className="titlebar">
+      <div className="titlebar-brand"><span className="brand-glyph">p</span><span>PURRLIX <small>LAUNCHER</small></span></div>
+      <div className="titlebar-drag" aria-hidden="true">Minecraft, made yours</div>
+      <div className="titlebar-actions">
+        <button aria-label="Minimize" onClick={() => window.purrlix?.window.minimize()}><Minus size={14}/></button>
+        <button aria-label="Maximize" onClick={() => window.purrlix?.window.toggleMaximize()}><Square size={12}/></button>
+        <button className="window-close" aria-label="Close" onClick={() => window.purrlix?.window.close()}><X size={15}/></button>
       </div>
-      {page === 'Modules' && <footer className="window-footer"><div className="footer-left"><span className="status-light"/> UI PREVIEW <span className="footer-divider">·</span> {selected?.name ?? 'PROFILE'}</div><div className="footer-right"><button onClick={() => setNotice('Profile saving is managed automatically. Module switches are local UI preferences only.')}>SAVE PREFERENCES</button><button className="hud-layout" onClick={() => setNotice('HUD layout editor is not implemented in this preview.')}>EDIT HUD LAYOUT</button></div></footer>}
-      {page !== 'Modules' && <footer className="window-footer"><div className="footer-left"><span className="status-light"/> PROFILE READY <span className="footer-divider">·</span> {selected?.gameVersion ?? '—'}</div><div className="footer-right"><span className="footer-small">Purrlix is an independent project</span></div></footer>}
-      {error && <div className="toast error-toast" role="alert">{error}<button onClick={() => setError('')} aria-label="Dismiss"><X size={14}/></button></div>}
-      {notice && <div className="toast" role="status">{notice}<button onClick={() => setNotice('')} aria-label="Dismiss"><X size={14}/></button></div>}
-      {helpOpen && <div className="dialog-backdrop" onClick={() => setHelpOpen(false)}><section className="help-dialog" role="dialog" aria-modal="true" aria-label="About Purrlix" onClick={event => event.stopPropagation()}><button className="dialog-close" onClick={() => setHelpOpen(false)}><X size={15}/></button><ShieldCheck size={23}/><h2>Purrlix preview</h2><p>This original interface is inspired by compact Minecraft client menus. Module switches are visual preferences only; in-game features, Microsoft sign-in, and game launching are not connected yet.</p><button className="dialog-ok" onClick={() => setHelpOpen(false)}>GOT IT</button></section></div>}
+    </header>
+
+    <aside className="sidebar">
+      <div className="side-section-label">WORKSPACE</div>
+      <nav className="side-nav" aria-label="Main navigation">{navigation.map(item => <button key={item.name} className={`nav-item ${page === item.name ? 'active' : ''}`} onClick={() => setPage(item.name)}>
+        <item.icon size={18}/><span>{item.name}</span>{item.name === 'Mods' && <span className="nav-count">0</span>}
+      </button>)}</nav>
+      <div className="sidebar-bottom">
+        <div className="sidebar-status"><span className="online-dot"/><div><b>CLIENT STATUS</b><span>Ready for setup</span></div></div>
+        <button className="sidebar-help" onClick={() => announce('Purrlix is in early development. More launcher features are coming soon.')}><CircleHelp size={16}/> Help & feedback</button>
+        <span className="version-label">PURRLIX PREVIEW <i>0.2.0</i></span>
+      </div>
+    </aside>
+
+    <section className="workspace">
+      <div className="topline"><div><span className="eyebrow">{current.eyebrow}</span><h1>{page}</h1></div>
+        <div className="account-actions"><button className="icon-button" aria-label="What's new" onClick={() => announce('You are viewing the first Purrlix launcher preview.')}><Sparkles size={17}/></button><button className="account-button" onClick={() => announce('Account sign-in arrives in step 2.')}><span className="avatar">P</span><span className="account-label"><b>Guest</b><small>Sign in</small></span><ChevronDown size={14}/></button></div>
+      </div>
+      <div className="page-viewport"><AnimatePresence mode="wait"><motion.div key={page} className="page-content" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -5 }} transition={{ duration: 0.18 }}>
+        {page === 'Home' ? <HomePage profile={profile} setProfile={setProfile} onPlay={() => announce('Game installation and launch are coming in step 3.')} onCreate={() => setPage('Versions')}/> : <PlaceholderPage page={page} onAction={() => announce(`${page} management is coming in a later build step.`)}/>}
+      </motion.div></AnimatePresence></div>
     </section>
+    <AnimatePresence>{toast && <motion.div className="toast" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 8 }} role="status">{toast}</motion.div>}</AnimatePresence>
+  </main>;
+}
+
+function HomePage({ profile, setProfile, onPlay, onCreate }: { profile: string; setProfile: (value: string) => void; onPlay: () => void; onCreate: () => void }) {
+  return <div className="home-layout">
+    <section className="hero-card">
+      <div className="hero-art" aria-hidden="true"><div className="planet planet-back"/><div className="planet planet-main"/><div className="orbit orbit-a"/><div className="orbit orbit-b"/><div className="hero-star star-a"/><div className="hero-star star-b"/><div className="hero-star star-c"/><div className="hero-grid"/></div>
+      <div className="hero-copy"><span className="hero-kicker"><span className="online-dot"/> A BETTER WAY TO PLAY</span><h2>Your next<br/><em>world awaits.</em></h2><p>A fresh home for Minecraft Java. Set up your profile, make it yours, and jump in.</p><div className="hero-pills"><span><Zap size={13}/> Performance ready</span><span><Shield size={13}/> Your profiles, your way</span></div></div>
+      <div className="hero-version">JAVA EDITION <span>·</span> 1.21.1</div>
+    </section>
+
+    <div className="home-bottom">
+      <section className="instance-card glass-card"><div className="section-heading"><div><span className="eyebrow">SELECTED INSTANCE</span><h3>Your setup</h3></div><button className="icon-button" aria-label="Manage versions" onClick={onCreate}><Plus size={17}/></button></div>
+        <label className="select-label" htmlFor="instance-select">INSTANCE</label><div className="select-wrap"><Gamepad2 size={17}/><select id="instance-select" value={profile} onChange={event => setProfile(event.target.value)}><option>Purrlix 1.21.1</option><option>Vanilla 1.21.1</option><option>Performance 1.21.1</option></select><ChevronDown size={14}/></div>
+        <div className="instance-meta"><span><i className="status-dot"/> NOT INSTALLED</span><span>Java Edition</span></div>
+      </section>
+      <section className="news-card glass-card"><div className="section-heading"><div><span className="eyebrow">FROM PURRLIX</span><h3>Welcome to your new launcher</h3></div><span className="news-icon"><Compass size={18}/></span></div><p>This is the first step: a new desktop shell and a place to manage your Minecraft setup. More features are on the way.</p><button className="text-action" onClick={onCreate}>Explore versions <span>→</span></button></section>
+      <section className="play-panel"><div className="play-meta"><span className="ready-icon"><Activity size={15}/></span><div><b>Ready when you are</b><small>{profile} <span>·</span> not installed</small></div></div><button className="play-button" onClick={onPlay}><span className="play-triangle"/> PLAY <span className="play-arrow">→</span></button><div className="play-caption"><span>INSTALLATION REQUIRED</span><span>STEP 3</span></div></section>
+    </div>
+    <div className="home-footnote"><span><Download size={13}/> Install Minecraft and Fabric in one place</span><span>Launcher foundation preview <i>01 / 08</i></span></div>
   </div>;
 }
 
-function Catalog({ assetType, selected, query, setQuery, projects, installed, loading, busy, runSearch, install, remove }: {
-  assetType: 'mod' | 'resourcepack'; selected?: Profile; query: string; setQuery: (value: string) => void; projects: Project[]; installed: string[]; loading: boolean; busy: boolean;
-  runSearch: () => Promise<void>; install: (project: Project) => Promise<void>; remove: (fileName: string) => Promise<void>;
-}) {
-  const isMods = assetType === 'mod';
-  return <div className="catalog-screen"><div className="catalog-title"><div><div className="eyebrow">MODRINTH · {selected?.gameVersion ?? 'NO PROFILE'}</div><h1>{isMods ? 'Mod library' : 'Resource packs'}</h1></div><div className="catalog-count"><span>{installed.length}</span> INSTALLED</div></div><form className="catalog-search" onSubmit={event => { event.preventDefault(); void runSearch(); }}><Search size={15}/><input value={query} onChange={event => setQuery(event.target.value)} placeholder={isMods ? 'Search Fabric mods…' : 'Search resource packs…'}/><button disabled={loading || !selected}>{loading ? 'SEARCHING' : 'SEARCH'}</button></form><div className="catalog-columns"><section><div className="small-heading">COMPATIBLE PROJECTS <span>{projects.length} RESULTS</span></div>{projects.length ? projects.map(project => <article className="catalog-item" key={project.projectId}>{project.iconUrl ? <img src={project.iconUrl} alt=""/> : <div className="catalog-icon">{isMods ? <Package size={17}/> : <Sparkles size={17}/>}</div>}<div className="catalog-copy"><b>{project.title}</b><span>{project.description || project.slug}</span><small>{project.downloads.toLocaleString()} downloads · Modrinth</small></div><button disabled={busy} onClick={() => void install(project)}><Download size={14}/> INSTALL</button></article>) : <div className="catalog-empty">Search the Modrinth catalog for projects compatible with this profile.</div>}</section><section><div className="small-heading">IN THIS PROFILE <span>{installed.length} FILES</span></div>{installed.length ? installed.map(file => <div className="installed-item" key={file}><span>{file}</span><button title={`Remove ${file}`} disabled={busy} onClick={() => void remove(file)}><Trash2 size={14}/></button></div>) : <div className="catalog-empty">Nothing installed here yet.</div>}</section></div><p className="catalog-footnote"><ShieldCheck size={13}/> Downloads are SHA-512 verified. Review third-party licenses and dependencies.</p></div>;
+function PlaceholderPage({ page, onAction }: { page: Page; onAction: () => void }) {
+  const descriptions: Record<Page, string> = {
+    Home: '', Versions: 'Create isolated Minecraft versions and profiles, then install Fabric or Forge.',
+    Mods: 'Discover compatible mods and resource packs from Modrinth for your selected instance.',
+    Servers: 'Keep your favorite multiplayer servers together and check their status.',
+    Skins: 'Preview and manage your player look across supported accounts.',
+    Settings: 'Fine-tune memory, Java, resolution, language, and launcher behavior.',
+  };
+  const icons: Record<Page, LucideIcon> = { Home, Versions: Gamepad2, Mods: Package, Servers: Server, Skins: Shirt, Settings };
+  const Icon = icons[page];
+  return <section className="coming-card glass-card"><div className="coming-icon"><Icon size={25}/></div><span className="eyebrow">PURRLIX LAUNCHER · IN DEVELOPMENT</span><h2>{page === 'Versions' ? 'Build your perfect setup.' : `${page}, your way.`}</h2><p>{descriptions[page]}</p><button className="secondary-action" onClick={onAction}>Coming in a later step <span>↗</span></button><div className="coming-decoration"><span/><span/><span/></div></section>;
 }
